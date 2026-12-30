@@ -1,3 +1,4 @@
+import { getRuntimeEndpointEnv, resolveSignalingUrl } from '../config/endpoints';
 import type { PeerInfo, SignalingState } from '../types/transfer';
 import type { LocalDeviceProfile } from '../utils/device';
 
@@ -42,8 +43,7 @@ export class SignalingClient {
   }
 
   private getWsUrl(): string {
-    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-    return `${protocol}//${window.location.host}/ws`;
+    return resolveSignalingUrl(window.location, getRuntimeEndpointEnv());
   }
 
   on(listener: EventListener): () => void {
@@ -224,7 +224,11 @@ export class SignalingClient {
         if (!settled) {
           settled = true;
           this.setState('error');
-          reject(new Error('Unable to reach signaling server.'));
+          reject(
+            new Error(
+              'Unable to reach signaling server. Static hosts like Vercel cannot run WebSockets — deploy server.ts separately and set VITE_SIGNALING_URL.'
+            )
+          );
         }
       };
 

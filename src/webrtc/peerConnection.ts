@@ -1,3 +1,4 @@
+import { getRuntimeEndpointEnv, resolveApiBaseUrl } from '../config/endpoints';
 import type { ConnectionDiagnostics } from '../types/transfer';
 import type { SignalPayload } from '../signaling/signalingClient';
 import { createInitialDiagnostics, readPeerDiagnostics } from './iceDiagnostics';
@@ -64,7 +65,8 @@ export class PeerConnectionManager {
 
   async fetchIceConfig(): Promise<IceConfigResponse> {
     try {
-      const res = await fetch('/api/ice-config', { cache: 'no-store' });
+      const apiBase = resolveApiBaseUrl(window.location, getRuntimeEndpointEnv());
+      const res = await fetch(`${apiBase}/api/ice-config`, { cache: 'no-store' });
       if (res.ok) {
         const data = (await res.json()) as IceConfigResponse;
         this.iceConfig = data;

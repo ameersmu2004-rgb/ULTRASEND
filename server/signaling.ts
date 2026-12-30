@@ -101,12 +101,18 @@ function getClientKey(req: IncomingMessage): string {
   return req.socket.remoteAddress ?? 'unknown';
 }
 
-function isOriginAllowed(origin: string | undefined, host: string | undefined): boolean {
+export function isOriginAllowed(origin: string | undefined, host: string | undefined): boolean {
   if (!origin) return true; // Non-browser clients / local tests
   const envAllowed = process.env.ALLOWED_ORIGINS?.trim();
   if (envAllowed) {
-    const allowSet = new Set(envAllowed.split(',').map((o) => o.trim()).filter(Boolean));
-    return allowSet.has(origin);
+    const allowSet = new Set(
+      envAllowed
+        .split(',')
+        .map((o) => o.trim().replace(/\/+$/, ''))
+        .filter(Boolean)
+    );
+    if (allowSet.has('*')) return true;
+    return allowSet.has(origin.replace(/\/+$/, ''));
   }
   if (!host) return true;
   try {

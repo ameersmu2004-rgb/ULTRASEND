@@ -1,10 +1,11 @@
 import 'dotenv/config';
 import express from 'express';
+import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 import { createServer as createViteServer } from 'vite';
 import { buildIceConfig } from './server/iceConfig.js';
-import { attachSignalingServer } from './server/signaling.js';
+import { attachSignalingServer, isOriginAllowed } from './server/signaling.js';
 
 const PORT = Number.parseInt(process.env.PORT ?? '3000', 10);
 const isProduction = process.env.NODE_ENV === 'production';
@@ -16,6 +17,28 @@ async function startServer() {
 
   const server = http.createServer(app);
   const signaling = attachSignalingServer(server, '/ws');
+
+  // Allow cross-origin API calls from explicitly allowed frontend origins (e.g. Vercel + Render/Railway)
+  app.use('/api', (req, res, next) => {
+    const origin = req.headers.origin;
+    const host =
+      (req.headers['x-forwarded-host'] as string | undefined)?.split(',')[0].trim() ||
+      req.headers.host;
+
+    if (origin && isOriginAllowed(origin, host)) {
+      res.setHeader('Access-Control-Allow-Origin', origin);
+      res.setHeader('Vary', 'Origin');
+      res.setHeader('Access-Control-Allow-Methods', 'GET,OPTIONS');
+      res.setHeader('Access-Control-Allow-Headers', 'Content-Type');
+    }
+
+    if (req.method === 'OPTIONS') {
+      res.status(204).end();
+      return;
+    }
+
+    next();
+  });
 
   // Health endpoint (aggregate stats only — no room codes or peer data exposed)
   app.get('/api/health', (_req, res) => {
@@ -47,14 +70,23 @@ async function startServer() {
     app.use(vite.middlewares);
   } else {
     const distDir = path.resolve(process.cwd(), 'dist');
-    app.use(express.static(distDir, { maxAge: '1h', index: false }));
-    app.get('*', (req, res, next) => {
-      if (req.path.startsWith('/api/') || req.path === '/ws') {
-        next();
-        return;
-      }
-      res.sendFile(path.join(distDir, 'index.html'));
-    });
+    const indexHtmlPath = path.join(distDir, 'index.html');
+
+    if (fs.existsSync(indexHtmlPath)) {
+      app.use(express.static(distDir, { maxAge: '1h', index: false }));
+      app.get('*', (req, res, next) => {
+        if (req.path.startsWith('/api/') || req.path === '/ws') {
+          next();
+          return;
+        }
+        res.sendFile(indexHtmlPath);
+      });
+    } else {
+      // Running as a standalone signaling + ICE config backend (e.g., frontend hosted on Vercel)
+      app.get('/', (_req, res) => {
+        res.json({ status: 'ok', service: 'ultrasend-signaling', wsPath: '/ws' });
+      });
+    }
   }
 
   server.listen(PORT, '0.0.0.0', () => {
