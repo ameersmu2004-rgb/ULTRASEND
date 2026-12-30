@@ -1,0 +1,6 @@
+{
+  "name": "ULTRASEND",
+  "description": "Your files. Your devices. Directly. High-speed peer-to-peer large file transfer directly between browsers using WebRTC DataChannels, adaptive chunking, backpressure flow control, and incremental SHA-256 verification.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
